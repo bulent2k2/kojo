@@ -259,6 +259,10 @@ trait AppMenu {
     numProgMenu.add(menuItemFor("S_EstimatingPiMC", "estimating-pi-mc.kojo"))
     samplesMenu.add(numProgMenu)
 
+    // Turkish-only samples (no English counterpart); see i18n/tr/samplemenus.scala
+    if (kojoCtx.userLanguage == "tr")
+      i18n.tr.SampleMenus.addSearch(samplesMenu, newJMenu, f => loadAndRunLocalizedResource("/samples/", f))
+
     val physicsMenu = newJMenu(Utils.loadString("S_Physics"))
     physicsMenu.add(menuItemFor("S_Kinematics", "physics-uvats.kojo"))
     physicsMenu.add(menuItemFor("S_NewtonsSecond", "physics-fma.kojo"))
@@ -323,6 +327,9 @@ trait AppMenu {
     gamesMenu.add(menuItemForInstalledFile("S_Platformer", "examples/tiledgame/game.kojo"))
     gamesMenu.add(menuItemFor("S_TicTacToe", "tic-tac-toe.kojo"))
     gamesMenu.add(menuItemForInstalledFile("S_Othello", "examples/othello/menu.kojo"))
+    // Turkish-only samples (no English counterpart); see i18n/tr/samplemenus.scala
+    if (kojoCtx.userLanguage == "tr")
+      i18n.tr.SampleMenus.addGames(gamesMenu, f => loadAndRunLocalizedResource("/samples/", f))
 
     samplesMenu.add(gamesMenu)
 
