@@ -97,16 +97,19 @@ object Translator {
   /** A type whose members the translator looks up under a virtual receiver (`TuvalÇizim.`, `GeoYol.`) when a
     * variable of that type can be recognized in the script: by a `name: Type` declaration, or as the parameter
     * of a block handed to one of the lambda functions (function name -> how many blocks it takes, each with a
-    * parameter of that type). See typedReceivers in translateScript. */
+    * parameter of that type). If the lambda functions are methods of an object (`Resim.yoldan`), the owner fields
+    * name it, and a call is recognized only on that object: a user's own `yoldan { r => ... }` is not a path.
+    * See typedReceiverAt in translateScript. */
   private final case class ReceiverType(turkish: String, english: String,
-                                        turkishLambdas: Map[String, Int], englishLambdas: Map[String, Int])
+                                        turkishLambdas: Map[String, Int], englishLambdas: Map[String, Int],
+                                        turkishOwner: Option[String] = None, englishOwner: Option[String] = None)
   private val receiverTypes = Seq(
     ReceiverType("TuvalÇizim", "CanvasDraw",
       Map("canlandırTuvalÇizimle" -> 1, "canlandırKurulumluTuvalÇizimle" -> 2),
       Map("animateWithCanvasDraw" -> 1, "animateWithSetupCanvasDraw" -> 2)),
     // `Resim.yoldan(işlev: GeoYol => Birim)` / `Picture.fromPath(fn: GeneralPath => Unit)`; the members are the
     // GeoYolYöntemleri wrappers of geo.scala (kondur = moveTo, doğruÇiz = lineTo, yayÇiz = arc, ...)
-    ReceiverType("GeoYol", "GeneralPath", Map("yoldan" -> 1), Map("fromPath" -> 1)))
+    ReceiverType("GeoYol", "GeneralPath", Map("yoldan" -> 1), Map("fromPath" -> 1), Some("Resim"), Some("Picture")))
 
   /**
    * Keyword table: token type -> (English, Turkish). Built from dict.keywordTranslation,
@@ -197,44 +200,62 @@ object Translator {
     // is in this map, the member is looked up first under that virtual receiver (translation-rules.tsv:
     // `nokta  TuvalÇizim.  point`, `kondur  GeoYol.  moveTo`, `fill  CanvasDraw.  boya`). A use without a
     // declaration (a value passed on to another function) is not known; in that case the old receiver-less
-    // behaviour applies. Names are not scoped: a name bound to two types in one script keeps the first type
-    // in receiverTypes order.
-    val typedReceivers: Map[String, String] = {
+    // behaviour applies.
+    // Scope: a lambda parameter is typed only INSIDE its block. Short names (`r`, `p`, `t`) are common, and
+    // before this a `Resim.yoldan { r => ... }` made every `r.kondur` in the script a path's moveTo, so a picture
+    // lambda's `r.kondur` elsewhere came out as `r.moveTo` and did not compile. When blocks nest, the innermost
+    // typed block wins. A `name: Type` declaration still applies to the whole script (its scope is not
+    // tracked); of several declared types for one name, the first in receiverTypes order is kept. Not handled:
+    // a block nested inside a typed lambda that rebinds the same name to a value of another type.
+    // declaredReceivers: name -> virtual receiver, from `name: Type` declarations (whole script).
+    // lambdaReceivers: name -> (virtual receiver, first token index of its block, token index after the block).
+    val (declaredReceivers: Map[String, String], lambdaReceivers: Map[String, List[(String, Int, Int)]]) = {
       val sig = tokens.indices.filter(j => isSignificant(tokens(j))).toVector
       val names = scala.collection.mutable.Map.empty[String, String]
+      val scoped = scala.collection.mutable.Map.empty[String, List[(String, Int, Int)]].withDefaultValue(Nil)
       def typeAt(k: Int) = tokens(sig(k)).tokenType
       def textAt(k: Int) = tokens(sig(k)).text
       // take the lambda parameter of the block at m, return the position after the matching closer
       def scanBlock(m: Int, receiverContext: String): Int =
         if (m + 2 < sig.length && (typeAt(m) == Tokens.LBRACE || typeAt(m) == Tokens.LPAREN)) {
-          if (isIdentifier(tokens(sig(m + 1))) && typeAt(m + 2) == Tokens.ARROW) names.getOrElseUpdate(textAt(m + 1), receiverContext)
           val opener = typeAt(m); val closer = if (opener == Tokens.LBRACE) Tokens.RBRACE else Tokens.RPAREN
           var depth = 0; var n = m
           do {
             if (typeAt(n) == opener) depth += 1 else if (typeAt(n) == closer) depth -= 1
             n += 1
           } while (depth > 0 && n < sig.length)
+          if (isIdentifier(tokens(sig(m + 1))) && typeAt(m + 2) == Tokens.ARROW) {
+            val until = if (n < sig.length) sig(n) else tokens.length
+            scoped(textAt(m + 1)) ::= ((receiverContext, sig(m), until))
+          }
           n
         } else sig.length
       for (receiverType <- receiverTypes) {
-        val (typeName, lambdaFunctions) = direction match {
-          case TurkishToEnglish => (receiverType.turkish, receiverType.turkishLambdas)
-          case EnglishToTurkish => (receiverType.english, receiverType.englishLambdas)
+        val (typeName, lambdaFunctions, owner) = direction match {
+          case TurkishToEnglish => (receiverType.turkish, receiverType.turkishLambdas, receiverType.turkishOwner)
+          case EnglishToTurkish => (receiverType.english, receiverType.englishLambdas, receiverType.englishOwner)
         }
+        // `Resim.yoldan`: the call must be on the owner object, when the type has one
+        def calledOnOwner(k: Int) = owner.forall(o => k >= 2 && typeAt(k - 1) == Tokens.DOT && textAt(k - 2) == o)
         val receiverContext = typeName + "."
         for (k <- sig.indices) {
           // `name: TuvalÇizim` / `name: GeneralPath`
           if (k >= 2 && textAt(k) == typeName && typeAt(k - 1) == Tokens.COLON && isIdentifier(tokens(sig(k - 2))))
             names.getOrElseUpdate(textAt(k - 2), receiverContext)
           // `canlandırTuvalÇizimle { name => ...}`; in the setup variant the second block too
-          lambdaFunctions.get(textAt(k)).foreach { blocks =>
+          lambdaFunctions.get(textAt(k)).filter(_ => calledOnOwner(k)).foreach { blocks =>
             var m = k + 1
             for (_ <- 1 to blocks) m = scanBlock(m, receiverContext)
           }
         }
       }
-      names.toMap
+      (names.toMap, scoped.toMap)
     }
+    // The receiver type of `name` at token index `at` (the token that uses it); see "Scope" above.
+    def typedReceiverAt(name: String, at: Int): Option[String] =
+      lambdaReceivers.getOrElse(name, Nil).filter { case (_, from, until) => from <= at && at < until }
+        .sortBy { case (_, from, until) => until - from }.headOption.map(_._1)
+        .orElse(declaredReceivers.get(name))
     // Sketch classes. Turkish writes `class X extends Eskiz { def kurulum(tuval: TuvalÇizim) ...
     // def çizimDöngüsü(tuval: TuvalÇizim) ... }`; English Kojo has no `Eskiz` type: `Picture.fromSketch`
     // takes any object with `setup(cd: CanvasDraw)` and `drawLoop(cd: CanvasDraw)` (a structural type),
@@ -471,8 +492,8 @@ object Translator {
               // Order: the plain rule specific to the receiver (`tuvalAlanı.` -> height), then the receiver/member/bare context.
               val receiverName = if (isMember) beforePrevious.filter(isIdentifier).map(_.text + ".") else None
               // If the receiver's type is known (a canvas, a path), its virtual receiver (`TuvalÇizim.`, `GeoYol.`, ...)
-              // is looked up first (see typedReceivers).
-              val typedReceiverContext = if (isMember) beforePrevious.flatMap(a => typedReceivers.get(a.text)) else None
+              // is looked up first (see typedReceiverAt).
+              val typedReceiverContext = if (isMember) beforePrevious.flatMap(a => typedReceiverAt(a.text, i)) else None
               // `r.saydamlık(0.5)` and `r.saydamlık` go to two different English methods of
               // different arity (opacityMod / opacity); if we do not tell them apart by context, a
               // rule at name level cannot distinguish the two (issue #75). It is searched ON THE

@@ -403,10 +403,11 @@ object DictionaryGenerator {
     * TR->EN, with the `alias` note. */
   private val nameChars = "A-Za-zİıŞşĞğÖöÜüÇç_"
   private val namePattern = "[" + nameChars + "][0-9" + nameChars + "]*"
-  // value: hex | decimal | "string" | 'c' or '\n' | a name of the same object (an alias). The lookahead keeps
-  // `0x4e` from being read as `0`, and `x.y` or `f(1)` from being read as an alias `x` / `f`.
+  // value: hex | decimal (either with an optional L) | "string" | 'c', '\n' or a unicode-escaped char | a name of the same object
+  // (an alias). The lookahead keeps `0x4e` from being read as `0`, and `x.y` or `f(1)` from being read as an alias.
   private val constantDefinition = ("val\\s+(" + namePattern + ")\\s*(?::\\s*[" + nameChars + "]+)?\\s*=\\s*" +
-    "(0[xX][0-9a-fA-F]+|\\d+|\"[^\"]*\"|'(?:\\\\.|[^'\\\\])'|" + namePattern + ")(?![0-9" + nameChars + ".(])").r
+    "(0[xX][0-9a-fA-F]+[lL]?|\\d+[lL]?|\"[^\"]*\"|'(?:\\\\u[0-9a-fA-F]{4}|\\\\.|[^'\\\\])'|" + namePattern +
+    ")(?![0-9" + nameChars + ".(])").r
   /** (Turkish file, Turkish object, aliases, English file, English object). */
   val constantObjectPairs: Seq[(String, String, Seq[String], String, String)] = Seq(
     ("lite/i18n/tr/muzik.scala", "Çalgı", Nil, "music/Instrument.scala", "Instrument"),
@@ -431,9 +432,11 @@ object DictionaryGenerator {
     * (`0x4E`, `0x4e`, `78` and `'N'` meet), a string stays as written. None for a name (an alias). */
   def constantValue(literal: String): Option[String] = {
     val escapes = Map('n' -> '\n', 't' -> '\t', 'b' -> '\b', 'r' -> '\r', 'f' -> '\f', '0' -> '\u0000', '\\' -> '\\', '\'' -> '\'', '"' -> '"')
-    if (literal.startsWith("0x") || literal.startsWith("0X")) Some(java.lang.Long.parseLong(literal.drop(2), 16).toString)
-    else if (literal.nonEmpty && literal.forall(_.isDigit)) Some(BigInt(literal).toString)
+    val number = if (literal.nonEmpty && !literal.startsWith("'") && "lL".contains(literal.last)) literal.init else literal
+    if (number.startsWith("0x") || number.startsWith("0X")) Some(java.lang.Long.parseLong(number.drop(2), 16).toString)
+    else if (number.nonEmpty && number.forall(_.isDigit)) Some(BigInt(number).toString)
     else if (literal.startsWith("'") && literal.length == 3) Some(literal(1).toInt.toString)
+    else if (literal.startsWith("'\\u") && literal.length == 8) Some(Integer.parseInt(literal.substring(3, 7), 16).toString)
     else if (literal.startsWith("'\\") && literal.length == 4) escapes.get(literal(2)).map(_.toInt.toString)
     else if (literal.startsWith("\"")) Some(literal)
     else None

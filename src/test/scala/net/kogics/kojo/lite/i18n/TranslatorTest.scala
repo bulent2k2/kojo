@@ -448,6 +448,16 @@ import net.kogics.kojo.lite.i18n.tr.dict
     }
   }
 
+  test("constant values: a Long suffix and a unicode-escaped char are read, so they pair by value") {
+    import net.kogics.kojo.lite.i18n.tr.DictionaryGenerator.constantValue
+    constantValue("32L") shouldBe Some("32")
+    constantValue("0x10L") shouldBe Some("16")
+    constantValue("0x4e") shouldBe constantValue("'N'")
+    constantValue("'\\u0041'") shouldBe Some("65")
+    constantValue("\"L\"") shouldBe Some("\"L\"") // a string ending in L stays a string
+    constantValue("ball") shouldBe None             // a name ending in l is an alias, not a number
+  }
+
   // ---- path receiver: GeoYol <-> GeneralPath ---------------------------------
 
   test("GeoYol receiver: kondur -> moveTo in the lambda of Resim.yoldan or on a declared GeoYol; on a picture it stays setPosition") {
@@ -472,6 +482,23 @@ import net.kogics.kojo.lite.i18n.tr.dict
     // round trip
     val tr = "dez r = Resim.yoldan { yol => yol.kondur(0, 0); yol.doğruÇiz(10, 0) }"
     en2tr(tr2en(tr)) shouldBe tr
+  }
+
+  test("a lambda parameter is a path only inside its block, and only Resim.yoldan / Picture.fromPath make it one") {
+    // The receiver types used to be one map for the whole script: `r` bound by Resim.yoldan made EVERY
+    // `r.kondur` a moveTo, and a picture lambda's `r.kondur` elsewhere did not compile in English.
+    val tr = tr2en("dez yol1 = Resim.yoldan { r => r.kondur(0, 0) }\nresimler.herbiriİçin { r => r.kondur(1, 2) }")
+    tr should include("r.moveTo(0, 0)")
+    tr should include("r.setPosition(1, 2)")
+    val en = en2tr("val path1 = Picture.fromPath { p => p.moveTo(0, 0) }\npics.foreach { p => p.moveTo(1, 2) }")
+    en should include("p.kondur(0, 0)")
+    en should not include "p.kondur(1, 2)"
+    // the same name in two path lambdas: a path in both
+    val twice = tr2en("Resim.yoldan { r => r.kondur(0, 0) }\nResim.yoldan { r => r.kondur(5, 5) }")
+    twice should include("r.moveTo(0, 0)")
+    twice should include("r.moveTo(5, 5)")
+    // a user's own method named yoldan is not Resim.yoldan
+    tr2en("tanım yoldan(f: Resim => Birim) = f(Resim.daire(1))\nyoldan { r => r.kondur(1, 2) }") should include("r.setPosition(1, 2)")
   }
 
   // ---- round trip ----------------------------------------------------------
