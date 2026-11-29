@@ -21,7 +21,6 @@ den v = boşDünya
 // fpent, diehard, acorn, planör, blok, pervane, oval6, oval6artı1 -- boş başlamak için: Dizin()
 v = başlat(v, oval6artı1)
 tanım iki = Dizin((0, 1), (0, 0))
-tanım üç = (1, 0) :: iki
 tanım pervane = (0, 2) :: iki
 tanım oval6artı1 = (0,-1)::oval6
 tanım oval6 = Dizin((0, 0), (2, 0), (0, 1), (2, 1), (1, 2), (1, -1))
@@ -39,7 +38,8 @@ tanım hızıKur(hız: Sayı) = {
 hızıKur(canlanmaHızı)
 
 // ---- hücre <-> sahne dönüşümü ----
-// Hücre i, sahnede ((i / ES) * 10 - ES * 5, (i % ES) * 10 - ES * 5) merkezli 10x10'luk bir kare.
+// Hücre i, sahnede ((i / ES) * 10 - ES * 5, (i % ES) * 10 - ES * 5) merkezli 10x10'luk bir kare;
+// canlıysa o karenin içine 5 yarıçaplı bir daire çiziliyor.
 tanım hücreX(i: Sayı) = (i / ES) * 10 - ES * 5
 tanım hücreY(i: Sayı) = (i % ES) * 10 - ES * 5
 // Sahnedeki (x, y) noktasının üstündeki hücre. Dünyanın dışındaysa -1.
@@ -105,13 +105,23 @@ tanım yazılarıVeDüğmeleriYerleştir() = {
 yazılarıVeDüğmeleriYerleştir()
 
 // ---- canlı hücreleri çiz (yalnız bir şey değişince) ----
-den ekrandakiler: Dizin[Resim] = Dizin() // ekrandaki hücre resmi (hiç canlı yoksa boş)
+// Her hücrenin resmi, hücre ilk kez canlandığında BİR KEZ yapılıp çiziliyor; sonra yalnız gizlenip
+// gösteriliyor. Her kuşakta yeni resimler yapmak belleği durmadan büyütürdü: Kojo yapılan her resmi
+// tuval temizlenene dek bir önbellekte tutuyor, silinen resmi de.
+dez hücreResimleri = Dizik.boş[Resim](AS) // hiç canlanmamış hücrenin resmi yok
+den gösterilenler = Küme.boş[Sayı]        // şu an görünen hücreler
 tanım ekranıTazele() = {
-  ekrandakiler.herbiriİçin(r => r.sil())
-  dez canlılar = Aralık(0, AS).dizine.ele(i => v(i) == 1)
-  // bütün canlı hücreler tek bir resim kümesinde: silmesi de çizmesi de tek iş
-  ekrandakiler = eğer (canlılar.boşMu) Dizin() yoksa Dizin(Resim.dizi(canlılar.işle(i => hücreResmi(i))))
-  ekrandakiler.herbiriİçin(r => r.çiz())
+  dez canlılar = Aralık(0, AS).dizine.ele(i => v(i) == 1).kümeye
+  // yalnız değişen hücrelere dokun: ölenleri gizle, doğanları göster
+  gösterilenler.eleDeğilse(i => canlılar.içeriyorMu(i)).herbiriİçin(i => hücreResimleri(i).gizle())
+  canlılar.eleDeğilse(i => gösterilenler.içeriyorMu(i)).herbiriİçin { i =>
+    eğer (hücreResimleri(i) == yok) {
+      hücreResimleri(i) = hücreResmi(i)
+      hücreResimleri(i).çiz()
+    }
+    yoksa hücreResimleri(i).göster()
+  }
+  gösterilenler = canlılar
   dez kip = eğer (çalışıyor) "ÇALIŞIYOR" yoksa "DÜZENLEME"
   durumYazısı.güncelle(s"$kip  nesil: $nesil  canlı: ${canlılar.boyu}  hız: $canlanmaHızı")
   başlatYazısı.güncelle(eğer (çalışıyor) "Durdur" yoksa "Başlat")
