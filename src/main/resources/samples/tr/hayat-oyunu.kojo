@@ -111,7 +111,8 @@ yazılarıVeDüğmeleriYerleştir()
 dez hücreResimleri = Dizik.boş[Resim](AS) // hiç canlanmamış hücrenin resmi yok
 den gösterilenler = Küme.boş[Sayı]        // şu an görünen hücreler
 tanım ekranıTazele() = {
-  dez canlılar = Aralık(0, AS).dizine.ele(i => v(i) == 1).kümeye
+  dez canlıDizini = Aralık(0, AS).dizine.ele(i => v(i) == 1)
+  dez canlılar = canlıDizini.kümeye
   // yalnız değişen hücrelere dokun: ölenleri gizle, doğanları göster
   gösterilenler.eleDeğilse(i => canlılar.içeriyorMu(i)).herbiriİçin(i => hücreResimleri(i).gizle())
   canlılar.eleDeğilse(i => gösterilenler.içeriyorMu(i)).herbiriİçin { i =>
@@ -123,7 +124,8 @@ tanım ekranıTazele() = {
   }
   gösterilenler = canlılar
   dez kip = eğer (çalışıyor) "ÇALIŞIYOR" yoksa "DÜZENLEME"
-  durumYazısı.güncelle(s"$kip  nesil: $nesil  canlı: ${canlılar.boyu}  hız: $canlanmaHızı")
+  // sayıyı dizinden alıyoruz: kümede de boyu var, ama İngilizceye çevirmen onu length yapıyor, kümede yok
+  durumYazısı.güncelle(s"$kip  nesil: $nesil  canlı: ${canlıDizini.boyu}  hız: $canlanmaHızı")
   başlatYazısı.güncelle(eğer (çalışıyor) "Durdur" yoksa "Başlat")
   temizleYazısı.güncelle(eğer (nesil > 0) "Başa dön" yoksa "Temizle")
   // Sıra önemli (sondaki en üstte): kaplama yazıların, düğmeler de kaplamanın üstünde.
