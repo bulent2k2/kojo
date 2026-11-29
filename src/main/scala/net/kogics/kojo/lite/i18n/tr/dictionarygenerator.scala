@@ -50,7 +50,9 @@ object DictionaryGenerator {
   /** Files that are not wrappers: dictionary tables, output translation, help text... */
   val skippedFiles = Set("dict.scala", "translate.scala", "help.scala", "templates.scala",
     "translator.scala", "translatormain.scala", "translationdictionary.scala", "dictionarygenerator.scala",
-    "translationvalidator.scala", "eskiz.scala") // the translator itself is not a wrapper; eskiz.scala: the Eskiz interface + a reflection adapter
+    "translationvalidator.scala", "eskiz.scala", "samplemenus.scala")
+  // the translator itself is not a wrapper; eskiz.scala: the Eskiz interface + a reflection adapter;
+  // samplemenus.scala: Swing menu entries for the Turkish-only samples
 
   private val ascii = "^[A-Za-z_][A-Za-z0-9_]*(\\.[A-Za-z_][A-Za-z0-9_]*)?$".r
   /** English objects that are written qualified in the English API: `math.sqrt`, `math.Pi`. */
