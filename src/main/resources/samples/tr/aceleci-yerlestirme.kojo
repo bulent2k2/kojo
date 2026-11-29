@@ -37,12 +37,13 @@ canlandır {
     çiz(öteleme(enSol.x, enAlt.y) * kalemRengi(mavi) -> Resim.dikdörtgen(enToplam, boyToplam))
   } yoksa {
     t -= 1
-    // kaydırma sınırı zamanla küçülüyor
-    dez (x, y) = (0.3 * (enK - 100) * t / tmax, 0.3 * (boyK - 100) * t / tmax)
+    // kaydırma sınırı zamanla küçülüyor (tuval çok küçükse sıfır: hiç kaydırma yok)
+    dez (x, y) = (enİrisi(0.0, 0.3 * (enK - 100) * t / tmax), enİrisi(0.0, 0.3 * (boyK - 100) * t / tmax))
     için (o <- nesneler) {
       // Konumu SAYI olarak sakla: geri almak için eski yer gerekiyor.
       dez (px, py) = (o.o.konum.x, o.o.konum.y)
-      dez taşınım = Nokta(x / 2 - rastgele(x.toInt + 1), y / 2 - rastgele(y.toInt + 1))
+      // -x/2 ile x/2 arasında: sağa ve sola, yukarı ve aşağı aynı olasılıkla
+      dez taşınım = Nokta(rastgeleKesir(-x / 2, x / 2), rastgeleKesir(-y / 2, y / 2))
       o.o.konumuKur(px + taşınım.x, py + taşınım.y)
       dez yeniEnerji = enerji
       eğer (yeniEnerji > enerjiŞimdi) o.o.konumuKur(px, py) // kötüleşti: geri al
