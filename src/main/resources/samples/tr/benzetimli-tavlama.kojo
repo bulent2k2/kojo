@@ -81,7 +81,8 @@ tanım yapıştır(a: Dörtgen, b: Dörtgen) = {
   }
 }
 
-den enİyiAlan = 1e12
+den enİyiAlan = 1e12 // örtüşmesiz bir yerleşim bulunana dek bu değerde kalır
+tanım enİyiBulundu = enİyiAlan < 1e12
 tanım birHamle() = {
   dez öncekiEnerji = enerji
   dez i = rastgele(n)
@@ -109,10 +110,14 @@ tanım ortala() = {
 
 tanım bitir() = {
   durdur()
-  için (o <- dörtgenler) o.enİyiyeDön()
+  // Örtüşmesiz bir yerleşim hiç kabul edilmediyse saklanmış bir en iyi yok: son yerleşimde kal.
+  eğer (enİyiBulundu) için (o <- dörtgenler) o.enİyiyeDön()
   ortala()
   çiz(öteleme(kutuSol, kutuAlt) * kalemRengi(mavi) -> Resim.dikdörtgen(kutuEni, kutuBoyu))
-  satıryaz(f"Sonuç: alan = $alan%.0f ($kutuEni%.0f x $kutuBoyu%.0f). En iyisi 22500 (150 x 150).")
+  eğer (enİyiBulundu)
+    satıryaz(f"Sonuç: alan = $alan%.0f ($kutuEni%.0f x $kutuBoyu%.0f). En iyisi 22500 (150 x 150).")
+  yoksa
+    satıryaz("Örtüşmesiz bir yerleşim bulunamadı; son yerleşim gösteriliyor. Ayarlarla oynayıp yeniden deneyin.")
 }
 
 den tur = 1
@@ -122,7 +127,8 @@ canlandır {
   hamle += kareBaşınaHamle
   ortala()
   eğer (hamle >= turBoyu) {
-    satıryaz(f"$tur%2d. tur bitti, en iyi alan: $enİyiAlan%.0f")
+    eğer (enİyiBulundu) satıryaz(f"$tur%2d. tur bitti, en iyi alan: $enİyiAlan%.0f")
+    yoksa satıryaz(f"$tur%2d. tur bitti, örtüşmesiz yerleşim henüz yok")
     eğer (tur == turSayısı) bitir()
     yoksa { tur += 1; hamle = 0; sıcaklık = başSıcaklık } // yeniden ısıt
   }
