@@ -41,4 +41,9 @@ object SampleMenus {
     searchMenu.add(item("Benzetimli Tavlama", "benzetimli-tavlama.kojo", run))
     samplesMenu.add(searchMenu)
   }
+
+  /** Samples > Games: Conway's Game of Life, drawn with the mouse and driven by on-screen buttons. */
+  def addGames(gamesMenu: JMenu, run: String => Unit): Unit = {
+    gamesMenu.add(item("Hayat Oyunu", "hayat-oyunu.kojo", run))
+  }
 }
